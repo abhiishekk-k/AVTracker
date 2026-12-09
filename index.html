@@ -172,14 +172,17 @@ window.setState=d=>{stop();S=d;try{localStorage.setItem("ppt",JSON.stringify(S))
 </script>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getAuth,GoogleAuthProvider,signInWithPopup,signInWithRedirect,signOut,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {getFirestore,doc,getDoc,setDoc} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const app=initializeApp({apiKey:"AIzaSyC-KWzyIPx6G9LGgNslmQVIMHfc3Rh2xQg",authDomain:"gen-lang-client-0961007128.firebaseapp.com",projectId:"gen-lang-client-0961007128",storageBucket:"gen-lang-client-0961007128.firebasestorage.app",messagingSenderId:"466878979507",appId:"1:466878979507:web:fac0076b65ce989dcb7fc6"});
 const auth=getAuth(app),db=getFirestore(app);let user=null,timer=null;
 const btn=document.getElementById("acc");
-btn.onclick=async()=>{try{user?await signOut(auth):await signInWithPopup(auth,new GoogleAuthProvider())}catch(e){alert(e.message)}};
+btn.onclick=async()=>{if(user){signOut(auth);return}const p=new GoogleAuthProvider();btn.textContent="Opening...";
+try{await signInWithPopup(auth,p)}catch(e){
+if(["auth/popup-blocked","auth/operation-not-supported-in-this-environment","auth/web-storage-unsupported"].includes(e.code)){try{await signInWithRedirect(auth,p);return}catch(e2){e=e2}}
+btn.textContent="Sign in";if(!["auth/popup-closed-by-user","auth/cancelled-popup-request"].includes(e.code))alert("Sign in error: "+e.code+"\n"+e.message)}};
 async function push(){if(!user)return;await setDoc(doc(db,"users",user.uid),{json:JSON.stringify(window.getState()),t:Date.now()});btn.textContent="Synced · Sign out"}
 onAuthStateChanged(auth,async u=>{user=u;btn.textContent=u?"Syncing...":"Sign in";if(!u)return;
-try{const r=await getDoc(doc(db,"users",u.uid));if(r.exists()&&r.data().json)window.setState(JSON.parse(r.data().json));else await push();btn.textContent="Synced · Sign out"}catch(e){console.error(e);btn.textContent="Sync error"}});
+try{const r=await getDoc(doc(db,"users",u.uid));if(r.exists()&&r.data().json)window.setState(JSON.parse(r.data().json));else await push();btn.textContent="Synced · Sign out"}catch(e){console.error(e);btn.textContent="Sync error";alert("Sync error: "+e.code+"\n"+e.message)}});
 window.cloudSave=()=>{if(!user)return;clearTimeout(timer);timer=setTimeout(()=>push().catch(e=>{console.error(e);btn.textContent="Sync error"}),1200)};
 </script></body></html>
